@@ -80,14 +80,18 @@ function add(n,c){
 draw();
 function ask(k,q){let v='';try{v=localStorage.getItem(k)||''}catch(e){}
   if(!v){v=(prompt(q)||'').trim().replace(/^@/,'');try{localStorage.setItem(k,v)}catch(e){}}return v}
+let n=0;const seen={};
 function connect(user,key){
   const ws=new WebSocket('wss://api.tik.tools?uniqueId='+encodeURIComponent(user)+'&apiKey='+encodeURIComponent(key));
   ws.onopen=()=>say('🟢 Tersambung');
   ws.onmessage=ev=>{let m;try{m=JSON.parse(ev.data)}catch(e){return}
-    if(m.event!=='gift')return;const d=m.data||{};
-    if(d.giftType===1&&!d.repeatEnd)return; // gift beruntun dihitung sekali di akhir
-    add((d.user&&d.user.uniqueId||'').slice(0,24),(d.diamondCount||0)*(d.repeatCount||1))};
-  ws.onclose=ev=>{say('🔴 Putus ('+ev.code+'), nyambung lagi…');setTimeout(()=>connect(user,key),10000)};
+    const d=m.data||{},u=d.user&&d.user.uniqueId||d.uniqueId||'';
+    n++;if(m.event!=='gift'){say('🟢 Tersambung · data masuk: '+n);return}
+    // gift beruntun: tambahin selisihnya aja, jadi langsung masuk dan nggak dobel
+    const k=u+'|'+d.giftId+'|'+(d.groupId||''),c=d.repeatCount||1;
+    const baru=c-(seen[k]||0);seen[k]=d.repeatEnd?0:c;
+    if(baru>0)add((u||'Anonim').slice(0,24),(d.diamondCount||1)*baru)};
+  ws.onclose=ev=>{say('🔴 Putus ('+ev.code+') '+(ev.reason||'').slice(0,80));setTimeout(()=>connect(user,key),10000)};
 }
 if(location.hash==='#tes')setInterval(()=>add(['budi','sari','andi','rina'][Math.random()*4|0],[1,10,30,99,499][Math.random()*5|0]),2000);
 else{const u=ask('tt_user','Username TikTok lu (tanpa @)'),k=ask('tt_key','API key dari tik.tools');if(u&&k)connect(u,k);else say('Reload, lalu isi username dan API key')}
